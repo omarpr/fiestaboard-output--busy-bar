@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 #: The bar pings every 10 s; silence for longer means the connection is gone.
 SILENCE_S = 25.0
+#: Bytes in one message. The bar's own stay far below; anything larger is not the bar.
+MAX_MESSAGE = 64 * 1024
 RETRY_FIRST_S, RETRY_MAX_S = 2.0, 60.0
 
 _CONTINUATION, _TEXT, _BINARY, _CLOSE, _PING, _PONG = 0, 1, 2, 8, 9, 10
@@ -36,6 +38,8 @@ def _varint(data: bytes, at: int) -> tuple[int, int]:
     while True:
         byte = data[at]
         value |= (byte & 0x7F) << shift
+        if shift > 63:
+            raise ValueError("a number in the feed is too long")
         at, shift = at + 1, shift + 7
         if byte < 0x80:
             return value, at
@@ -153,6 +157,8 @@ def _read(stream: Any) -> tuple[int, bytes]:
         size &= 0x7F
         if size > 125:
             size = int.from_bytes(_exactly(stream, 2 if size == 126 else 8), "big")
+        if len(payload) + size > MAX_MESSAGE:
+            raise ConnectionError(f"a message of {len(payload) + size} bytes is too large to be the bar's")
         part = _exactly(stream, size)
         opcode = first & 0x0F
         if opcode >= _CLOSE:  # may arrive between the parts of a message

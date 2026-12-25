@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import time
 
 import pytest
@@ -156,3 +157,27 @@ def test_other_news_in_the_feed_is_not_a_turn():
 def test_several_steps_in_one_message_add_up():
     down = bytes([0x12, 6, 0x5A, 4, 0x1A, 2, 0x08, 1])
     assert wheel.steps(b"\x09" + bytes(8) + down * 3) == -3
+
+
+def frames(*sizes: int) -> io.BytesIO:
+    """One message in parts of *sizes* bytes."""
+    out = b""
+    for n, size in enumerate(sizes):
+        first, last = n == 0, n == len(sizes) - 1
+        out += bytes([(2 if first else 0) | (0x80 if last else 0), 127]) + size.to_bytes(8, "big") + bytes(size)
+    return io.BytesIO(out)
+
+
+@pytest.mark.parametrize("sizes", [(wheel.MAX_MESSAGE + 1,), (wheel.MAX_MESSAGE, 1)], ids=["in one part", "in two"])
+def test_a_message_too_large_to_be_the_bars_is_refused(sizes):
+    with pytest.raises(ConnectionError, match="too large"):
+        wheel._read(frames(*sizes))
+
+
+def test_the_largest_message_is_still_read():
+    assert wheel._read(frames(wheel.MAX_MESSAGE)) == (2, bytes(wheel.MAX_MESSAGE))
+
+
+def test_a_number_that_never_ends_is_refused():
+    with pytest.raises(ValueError, match="too long"):
+        wheel.steps(b"\x80" * 100 + b"\x01")

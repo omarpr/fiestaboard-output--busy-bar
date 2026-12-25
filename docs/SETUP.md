@@ -13,7 +13,7 @@ Connect a BUSY Bar so FiestaBoard shows your pages on it.
 
 ## Quick Setup
 
-1. **Turn on access.** Connect the bar to a computer by USB and open `http://10.0.4.20`. On the **Network** tab, turn on **HTTP API access** and set a password.
+1. **Turn on access.** Connect the bar to a computer by USB and open `http://10.0.4.20`. On the **Network** tab, turn on **HTTP API access** and set a password. Use one you use nowhere else: FiestaBoard talks to the bar over plain HTTP, so the password crosses your network unencrypted.
 2. **Install.** In FiestaBoard, open **Displays → Marketplace** and paste this repository's URL under **Bring your own display**.
 3. **Add the bar.** Choose **Displays → Add a display → BUSY Bar**, then **Find my bar**. Enter the password and press **Test connection**.
 4. **Show a page.** Assign a page to the new display.
