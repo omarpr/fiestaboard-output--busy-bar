@@ -60,7 +60,7 @@ from src.plugins import (
     transition_frames,
 )
 
-from . import discovery, live
+from . import discovery, live, music
 from .animation import IDS as ANIMATION_IDS
 from .animation import MAX_ANIMATIONS, Animation, box_of, removal, stacks
 from .panel import draw_elements, removals, squeeze, third_row_empty
@@ -85,6 +85,9 @@ STREAM_MAX_FPS = 5
 #: bar for the time.
 DIGITS_STEP_S = 0.1
 CLOCK_CHECK_S = 600.0
+#: How long a press of Start outweighs a page drawn from older news. Longer
+#: than the Spotify plugin and core together take to notice the change.
+PRESS_HOLDS_S = 30.0
 #: Core's default transition is about three frames at that rate; a second is five.
 STREAM_TRANSITION_MS = 1000
 SEQUENCE_MAX_FRAMES = 40
@@ -111,6 +114,8 @@ class _Page:
     pixels: bytes
     animations: list[Animation]
     digits: tuple[live.Digits, ...] = ()
+    #: The page as FiestaBoard gave it, if it has bars to draw again.
+    bars: RichCellFrame | None = None
 
     @property
     def has_timer(self) -> bool:
@@ -179,6 +184,9 @@ class BusyBar(OutputPluginBase):
         #: The bar's time of day in seconds, and when it said so.
         self._bar_time: tuple[float, float] | None = None
         self._ticking: threading.Event | None = None
+        #: Whether the music plays since Start was pressed, and when that was.
+        self._pressed: tuple[bool, float] | None = None
+        self._asking: threading.Thread | None = None
 
     def close(self) -> None:
         self._retire_pages()
@@ -205,14 +213,21 @@ class BusyBar(OutputPluginBase):
     def render(self, frame: Sequence[Sequence[Any]], layers: tuple[Any, ...] | None = None) -> bytes:
         """*frame* (0-71 codes or rich cells) as the panel's 72 x 16 RGB888,
         with *layers* in place of its own canvases if given."""
+        pixels = self._drawn(frame, layers)
+        return live.painted(pixels) if _layers(frame) else pixels
+
+    def _drawn(self, frame: Sequence[Sequence[Any]], layers: tuple[Any, ...] | None = None) -> bytes:
+        """:meth:`render` before bars get their colours. They play or rest as
+        the last press of Start left them, if the page cannot know yet."""
         pixels = rasterize(self._layout(frame, layers)).pixels
-        return squeeze(pixels, self._font, centred=self._centred(frame, pixels))
+        pixels = squeeze(pixels, self._font, centred=self._centred(frame, pixels))
+        return live.marked(pixels, self._pressed[0]) if self._pressed and _layers(frame) else pixels
 
     def animations(self, frame: Sequence[Sequence[Any]]) -> list[Animation]:
         """The animations of *frame*: its canvases that are stacked on one spot."""
         layers = _layers(frame)
         found = []
-        if layers and (bars := live.bouncing(self.render(frame))):
+        if layers and (bars := live.bouncing(self._drawn(frame))):
             found.append(bars)
         for stack in stacks(layers):
             box = box_of(layers[stack[0]], self._font)
@@ -385,6 +400,7 @@ class BusyBar(OutputPluginBase):
         """
         with self._lock:
             kept = self._pages[self._selected].page_id if self._pages else None
+            self._believe([entry.cells for entry in playlist.entries])
             pages = [self._page(entry.page_id, entry.cells) for entry in playlist.entries]
             same_place = self._selected < len(pages) and pages[self._selected].page_id == kept
             if not same_place:
@@ -395,7 +411,7 @@ class BusyBar(OutputPluginBase):
             if not pages:
                 self._retire_pages()
                 return WriteResult(True, False)
-            if self._wheel is None and (len(pages) > 1 or pages[0].has_timer):
+            if self._wheel is None and (len(pages) > 1 or pages[0].has_timer or pages[0].bars):
                 self._wheel = Wheel(self._open_feed, self._turned, self._start_pressed)
             if self._ticking is None and any(page.digits for page in pages):
                 self._ticking = threading.Event()
@@ -404,7 +420,18 @@ class BusyBar(OutputPluginBase):
 
     def _page(self, page_id: str, cells: RichCellFrame) -> _Page:
         pixels = self.render(cells)
-        return _Page(page_id, pixels, self.animations(cells), live.find_digits(pixels) if _layers(cells) else ())
+        digits = live.find_digits(pixels) if _layers(cells) else ()
+        bars = cells if _layers(cells) and live.playing(self._drawn(cells)) is not None else None
+        return _Page(page_id, pixels, self.animations(cells), digits, bars)
+
+    def _believe(self, frames: Sequence[RichCellFrame]) -> None:
+        """Forget the last press of Start once a page says the same, or it is old."""
+        if self._pressed is None:
+            return
+        (plays, since), self._pressed = self._pressed, None
+        agreed = any(live.playing(self._drawn(cells)) is plays for cells in frames if _layers(cells))
+        if not agreed and time.monotonic() - since < PRESS_HOLDS_S:
+            self._pressed = plays, since
 
     def _show_selected(self, cancel: CancelToken) -> WriteResult:
         page = self._pages[self._selected]
@@ -426,12 +453,15 @@ class BusyBar(OutputPluginBase):
     def _digits_now(self, page: _Page) -> tuple[tuple[str, bool], ...]:
         """What each of the page's digits says now, and whether it is dimmed."""
         return tuple(
-            (live.timer_text(self._timer.seconds), self._timer.paused) if digits.color == live.TIMER else (self._clock(), False)
+            (live.timer_text(self._timer.seconds), self._timer.paused)
+            if digits.color == live.TIMER
+            else (self._clock(half=digits.color == live.CLOCK_AMPM), False)
             for digits in page.digits
         )
 
-    def _clock(self) -> str:
-        """The bar's own time; empty, which leaves the page's sample, if it won't say."""
+    def _clock(self, *, half: bool) -> str:
+        """The bar's own time, with AM or PM if *half*; empty, which leaves the
+        page's sample, if it won't say."""
         now = time.monotonic()
         if self._bar_time is None or now - self._bar_time[1] > CLOCK_CHECK_S:
             try:
@@ -439,7 +469,10 @@ class BusyBar(OutputPluginBase):
                 self._bar_time = told.hour * 3600 + told.minute * 60 + told.second, now
             except (requests.RequestException, BarError, ValueError):
                 self._bar_time = (self._bar_time[0] + now - self._bar_time[1], now) if self._bar_time else None
-        return live.clock_text(self._bar_time[0] + now - self._bar_time[1]) if self._bar_time else ""
+        if self._bar_time is None:
+            return ""
+        seconds = self._bar_time[0] + now - self._bar_time[1]
+        return live.clock_text(seconds) + (f" {live.half_of_day(seconds)}" if half else "")
 
     def _run_digits(self, stopped: threading.Event) -> None:
         while not stopped.wait(DIGITS_STEP_S):
@@ -464,10 +497,31 @@ class BusyBar(OutputPluginBase):
             return False
 
     def _start_pressed(self) -> None:
+        """Pause or continue the page's timer, or else its music."""
         with self._lock:
-            if self._pages and self._pages[self._selected].has_timer and self._page_showing():
+            page = self._pages[self._selected] if self._pages else None
+            if page is None or not (page.has_timer or page.bars) or not self._page_showing():
+                return
+            if page.has_timer:
                 self._timer.toggle()
                 self._tick()
+            elif self._asking is None or not self._asking.is_alive():
+                # Spotify may take seconds, and the wheel must not wait for it.
+                self._asking = threading.Thread(target=self._toggle_music, name="busy-bar-music", daemon=True)
+                self._asking.start()
+
+    def _toggle_music(self) -> None:
+        plays = music.toggle()
+        if plays is None:
+            return
+        with self._lock:
+            if not self._pages:
+                return
+            showing = self._page_showing()
+            self._pressed = plays, time.monotonic()
+            self._pages = [self._page(page.page_id, page.bars) if page.bars else page for page in self._pages]
+            if showing:
+                self._show_selected(CancelToken())
 
     def _open_feed(self, headers: dict[str, str]) -> requests.Response:
         return self._request("GET", "/api/status/ws", expect=101, headers=headers, stream=True, setup=True)
@@ -486,7 +540,7 @@ class BusyBar(OutputPluginBase):
 
     def _retire_pages(self) -> None:
         """Stop turning pages: something else is on this board now."""
-        self._pages, self._base = [], None
+        self._pages, self._base, self._pressed = [], None, None
         if self._ticking is not None:
             self._ticking.set()
             self._ticking = None
@@ -525,6 +579,8 @@ class BusyBar(OutputPluginBase):
             if not frames or frames[-1] != target:
                 frames.append(target)
             squeezed = [squeeze(p, self._font, centred=centred) for p in frames]
+            if _layers(after):
+                squeezed = [live.painted(p) for p in squeezed]
             return self._stream(squeezed, [0.0] * len(frames), cancel, self.animations(after))
 
     def write_sequence(self, frames: list[TimedFrame], *, cancel: CancelToken) -> WriteResult:

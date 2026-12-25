@@ -19,9 +19,9 @@ It needs FiestaBoard 10.3.0 and BUSY Bar firmware 1.3.1, or later.
 | A busy session starts, or is paused | Hides. No display can cover a session |
 | The session ends | Returns within about 30 seconds |
 | An app is opened | Hides until the app closes, or stays on top if you choose **Stay on top of apps** |
-| A button is pressed | Hides, and returns within about 30 seconds unless **Restore automatically** is off |
+| A button other than **Start** is pressed | Hides, and returns within about 30 seconds unless **Restore automatically** is off |
 
-- The first button press only dismisses the page. Press again to do what you meant.
+- The first press of any other button only dismisses the page. Press again to do what you meant.
 - The bar does not go to sleep while a page is showing.
 - The back screen shows the bar's own copy of the page.
 
@@ -41,10 +41,14 @@ With **Switch pages with the scroll wheel** on, a canvas can hold parts that mov
 |-------|------|---------------|
 | `#fffffe` | `00:00` | Time since you turned to the page. **Start** pauses and continues it. |
 | `#fffffd` | `12:34 AM` | The time with seconds, 12-hour, from the bar's own clock |
+| `#fffffb` | `12:34 AM` | The same, with AM or PM in small letters after the seconds. In the 5x7 font it needs 56 pixels, so put the sample's right edge at least that far in. |
 | `#fffffc` | A long text on canvases stacked on one area, each moved left by one more width. Put the start of the text last. | The text gliding by in full, if it does not fit |
-| `#1fd760` | Bars side by side | The bars bouncing. They do not follow the music; the bar cannot hear it. |
+| `#1fd760` | Bars side by side | The bars bouncing, each in its own color from red to violet. **Start** pauses the music. They do not follow the music; the bar cannot hear it. |
+| `#1fd761` | The same bars, for while the music is paused | The bars lying flat and dim. **Start** plays the music. |
 
-The timer and the clock need the 3x5 or 5x7 font. They keep their right edge and grow to the left. The last two also work without the scroll wheel setting.
+The timer and the clock need the 3x5 or 5x7 font. They keep their right edge and grow to the left. The scrolling text and the bars also work without the scroll wheel setting, but **Start** needs it.
+
+**Playing and pausing** goes through FiestaBoard's Spotify plugin, on whichever of your devices is playing. It needs Spotify Premium and a version of that plugin that can play and pause; if you signed in to Spotify before, press **Reconnect** in its settings once. Draw the bars at full height in both colors, so the bar knows how tall they are when the music starts again. FiestaBoard's own preview shows them standing in both. On a page with a timer, **Start** belongs to the timer.
 
 ## Configuration
 
@@ -77,11 +81,12 @@ On firmware 1.6.2, over USB:
 - Small and large pages read back from the screen exactly as sent.
 - An animated canvas loops at the right speed while the text beside it stays still.
 - A frame takes about 13 ms (slowest of 20: 25 ms).
+- Pressing **Start** plays and pauses Spotify, and the page stays.
 - With an app from the bar's catalog open, a page gives way by default and shows with **Stay on top of apps**.
 
 Still open:
 
-- The wheel and **Start** in everyday use. They were checked with input sent through the bar's API.
+- The wheel in everyday use. It was checked with input sent through the bar's API.
 - Wi-Fi: access with a password, and the frame rate.
 - How a busy session, the Settings screen and a restart behave in practice.
 - Battery life with a page always showing.

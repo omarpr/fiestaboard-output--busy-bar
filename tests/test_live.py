@@ -14,7 +14,10 @@ from .conftest import model_in
 from .test_animation import frame, pixel, send
 from .test_wheel import until
 
-TIMER, CLOCK, SCROLL, BARS = ("#" + c.hex() for c in (live.TIMER, live.CLOCK, live.SCROLL, live.BARS))
+TIMER, CLOCK, CLOCK_AMPM, SCROLL, BARS, RESTING = (
+    "#" + c.hex()
+    for c in (live.TIMER, live.CLOCK, live.CLOCK_AMPM, live.SCROLL, live.BARS, live.RESTING)
+)
 RED = "#b00000"
 
 
@@ -215,6 +218,38 @@ def test_twelve_hour_time(seconds, text):
     assert live.clock_text(seconds) == text
 
 
+def small_letters_page(sample="12:34 PM", color=CLOCK_AMPM):
+    """A sample against the right edge, or what the bar should make of it."""
+    if color == CLOCK_AMPM:
+        return drawn([text(sample, color, x=72 - 6 * len(sample), y=1, font="5x7")])
+    time, half = sample.split()
+    return drawn([text(time, color, x=63 - 6 * len(time), y=1, font="5x7"), text(half, color, x=64, y=3)])
+
+
+@pytest.mark.parametrize(
+    ("clock", "shown"),
+    [("15:04:05", "3:04:05 PM"), ("00:30:09", "12:30:09 AM"), ("12:59:59", "12:59:59 PM"), ("09:08:07", "9:08:07 AM")],
+)
+def test_the_clock_with_small_am_or_pm_after_the_seconds(bar, by_hand, now, clock, shown):
+    bar.time = f"2026-12-25T{clock}-05:00"
+    show(by_hand, small_letters_page())
+    assert reads(bar, by_hand, shown, small_letters_page)
+    assert by_hand._page_showing(), "still recognised as our page"
+
+
+def test_the_small_letters_change_at_noon(bar, by_hand, now):
+    bar.time = "2026-12-25T11:59:59-05:00"
+    show(by_hand, small_letters_page())
+    assert reads(bar, by_hand, "11:59:59 AM", small_letters_page)
+    now.at += 1
+    by_hand._tick()
+    assert reads(bar, by_hand, "12:00:00 PM", small_letters_page)
+    bar.time = "2026-12-25T13:00:00-05:00"  # asked again after so long
+    now.at += 3600
+    by_hand._tick()
+    assert reads(bar, by_hand, "1:00:00 PM", small_letters_page)
+
+
 TITLE = "PAPER LANTERNS UNDER THE BRIDGE"
 
 
@@ -262,6 +297,27 @@ def test_the_bars_bounce_each_at_its_own_pace(bar, make_plugin):
 def test_bars_in_another_green_stand_still(bar, make_plugin):
     send(make_plugin(font="3x5"), bars_page("#1ed760"))
     assert "anim0" not in bar.elements
+
+
+def test_each_bar_has_its_own_color_from_red_to_violet(bar, make_plugin):
+    send(make_plugin(font="3x5"), bars_page())
+    for bar.tick in (0, 7, 30):
+        assert [pixel(bar, 16 + 4 * n, 15) for n in range(3)] == [(255, 0, 0), (0, 255, 64), (128, 0, 255)]
+
+
+def test_the_bars_keep_their_colors_when_the_bar_cannot_store_them(bar, make_plugin):
+    bar.uploads_fail = True
+    send(make_plugin(font="3x5"), bars_page())
+    assert "anim0" not in bar.elements
+    assert pixel(bar, 16, 15) == (255, 0, 0) and heights(bar) == [9, 8, 7]  # one row is left out
+
+
+def test_bars_at_rest_lie_flat_and_dim(bar, make_plugin):
+    send(make_plugin(font="3x5"), bars_page(RESTING))
+    assert "anim0" not in bar.elements
+    assert heights(bar) == [1, 1, 1]
+    red = pixel(bar, 16, 15)
+    assert 0 < red[0] < 128 and red[1:] == (0, 0)
 
 
 def test_the_file_says_how_fast_to_play():

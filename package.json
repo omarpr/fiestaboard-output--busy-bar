@@ -1,6 +1,6 @@
 {
   "name": "fiestaboard-output-busy-bar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Device data for the FiestaBoard BUSY Bar output plugin (data only, no code).",
   "license": "MIT",
   "repository": {

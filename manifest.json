@@ -1,7 +1,7 @@
 {
   "id": "busy_bar",
   "name": "BUSY Bar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Show your FiestaBoard pages on a BUSY Bar over your local network.",
   "author": "omarpr",
   "repository": "https://github.com/omarpr/fiestaboard-output--busy-bar",
