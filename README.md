@@ -98,4 +98,7 @@ Structure and network search are adapted from FiestaBoard's Divoom Pixoo plugin.
 
 ## Author
 
-omarpr
+<a href="https://github.com/omarpr">
+  <img src="https://avatars.githubusercontent.com/u/4412916?v=4" width="88" height="88" alt="omarpr"><br>
+  <sub><b>omarpr</b></sub>
+</a>
