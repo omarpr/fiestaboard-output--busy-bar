@@ -81,6 +81,7 @@ On firmware 1.6.2, over USB:
 
 Still open:
 
+- The wheel and **Start** in everyday use. They were checked with input sent through the bar's API.
 - Wi-Fi: access with a password, and the frame rate.
 - How a busy session, the Settings screen and a restart behave in practice.
 - Battery life with a page always showing.
@@ -97,4 +98,4 @@ Structure and network search are adapted from FiestaBoard's Divoom Pixoo plugin.
 
 ## Author
 
-FiestaBoard Team
+omarpr

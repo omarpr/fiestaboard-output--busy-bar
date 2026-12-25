@@ -1,11 +1,11 @@
 {
-  "name": "@fiestaboard/output-busy-bar",
+  "name": "fiestaboard-output-busy-bar",
   "version": "0.1.0",
   "description": "Device data for the FiestaBoard BUSY Bar output plugin (data only, no code).",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fiestaboard/fiestaboard-output--busy-bar.git"
+    "url": "https://github.com/omarpr/fiestaboard-output--busy-bar.git"
   },
   "files": [
     "output/*.json"
