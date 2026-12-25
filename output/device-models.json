@@ -1,0 +1,32 @@
+[
+  {
+    "id": "busy_bar",
+    "label": "BUSY Bar",
+    "technology": "led_matrix",
+    "family": "busy_bar",
+    "geometry": { "kind": "pixels", "width": 72, "height": 17 },
+    "color": { "kind": "rgb", "bitDepth": 24 },
+    "charset": "led_3x5",
+    "font": "3x5",
+    "animation": {
+      "delivery": "stream",
+      "maxFps": 5,
+      "notes": "The front screen is 72x16. The model is 72x17 on purpose: three rows of the 3x5 face need 17 pixel rows, so the plugin drops one dark row before it sends (row 11 in 3x5, row 16 in 5x7) and the preview keeps it. Each frame is one POST /api/display/draw carrying XPM2 bitmaps. maxFps 5 is a conservative starting point, not measured on a device.",
+      "sources": [
+        "https://github.com/busy-app/busybar-firmware (applications/services/web_server/openapi/assets.yaml: XpmBitmapElement)",
+        "https://github.com/busy-app/busybar-firmware (applications/services/canvas/canvas.c: element ids, priorities)"
+      ]
+    },
+    "layoutOptions": {
+      "tileGap": { "allowed": ["gap", "fill"], "default": "gap" },
+      "blockPadding": { "allowed": [0, 1], "default": 0 },
+      "font": { "allowed": ["3x5", "5x7"], "default": "3x5" }
+    },
+    "appearance": {
+      "pixelShape": "square",
+      "dotRatio": 0.82,
+      "offColor": "#171717",
+      "substrateColor": "#0a0a0a"
+    }
+  }
+]

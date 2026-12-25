@@ -1,0 +1,180 @@
+{
+  "id": "busy_bar",
+  "name": "BUSY Bar",
+  "version": "0.1.0",
+  "description": "Show your FiestaBoard pages on a BUSY Bar over your local network.",
+  "author": "FiestaBoard Team",
+  "repository": "https://github.com/Fiestaboard/fiestaboard-output--busy-bar",
+  "documentation": "README.md",
+  "icon": "rectangle-horizontal",
+  "category": "output",
+  "display": {
+    "category": "LED matrices",
+    "manufacturer": "BUSY",
+    "models": [
+      "BUSY Bar"
+    ],
+    "keywords": [
+      "BUSY Bar",
+      "busy light",
+      "focus timer",
+      "LED matrix",
+      "desk"
+    ]
+  },
+  "plugin_type": "output",
+  "fiestaboard_version": ">=10.3.0",
+  "data_files": [
+    "output/device-models.json"
+  ],
+  "output": {
+    "output_api": 1,
+    "device_models": {
+      "$ref": "output/device-models.json"
+    },
+    "delivery": "push",
+    "min_interval_ms": 1000,
+    "read_back": {
+      "supported": false,
+      "cost": "cheap",
+      "suggested_interval_s": 30
+    },
+    "native_transitions": [],
+    "settings_schema": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string",
+          "title": "Bar address",
+          "description": "The BUSY Bar's IP address on your network, for example 192.168.1.50. Use Find my bar, or type it in.",
+          "minLength": 1,
+          "ui:widget": "device-picker",
+          "ui:options": {
+            "action": "find_bar",
+            "value_key": "host",
+            "label_key": "label"
+          }
+        },
+        "password": {
+          "type": "string",
+          "title": "HTTP API password",
+          "description": "The password you set when you turned on HTTP API access on the bar. Leave empty over USB, or if access has no password.",
+          "secret": true,
+          "ui:widget": "password"
+        },
+        "screen_sharing": {
+          "type": "string",
+          "title": "When the bar is in use",
+          "description": "Give way hides the page while an app is open on the bar. Stay on top covers apps too. A busy session always hides the page.",
+          "enum": [
+            "share",
+            "top"
+          ],
+          "enumNames": [
+            "Give way to apps",
+            "Stay on top of apps"
+          ],
+          "default": "share"
+        },
+        "font": {
+          "type": "string",
+          "title": "Text size",
+          "description": "Small shows 3 rows of 18 characters. Large shows 2 rows of 12. Changing it resizes the board and the pages shown on it.",
+          "enum": [
+            "3x5",
+            "5x7"
+          ],
+          "enumNames": [
+            "Small",
+            "Large"
+          ],
+          "default": "3x5"
+        },
+        "tile_gap": {
+          "type": "string",
+          "title": "Tile style",
+          "description": "Gaps keeps a dark line between neighboring color tiles. Seamless lights it when both are the same color, so a row of tiles reads as one bar.",
+          "enum": [
+            "gap",
+            "fill"
+          ],
+          "enumNames": [
+            "Gaps",
+            "Seamless"
+          ],
+          "default": "gap"
+        },
+        "block_padding": {
+          "type": "integer",
+          "title": "Block padding",
+          "description": "1 pixel grows the background of highlighted text by one pixel on every side.",
+          "enum": [
+            0,
+            1
+          ],
+          "enumNames": [
+            "Off",
+            "1 pixel"
+          ],
+          "default": 0
+        },
+        "native_rotation": {
+          "type": "boolean",
+          "title": "Switch pages with the scroll wheel",
+          "description": "Give this display a collection, and the bar's scroll wheel turns its pages. A page stays until you turn the wheel; the collection's own timer is not used.",
+          "default": false
+        }
+      },
+      "required": [
+        "host"
+      ],
+      "ui:sections": [
+        {
+          "id": "connection",
+          "title": "Connection",
+          "fields": [
+            "host",
+            "password"
+          ]
+        },
+        {
+          "id": "display",
+          "title": "Display",
+          "fields": [
+            "screen_sharing",
+            "native_rotation",
+            "font",
+            "tile_gap",
+            "block_padding"
+          ]
+        }
+      ]
+    },
+    "actions": [
+      {
+        "id": "find_bar",
+        "label": "Find my bar",
+        "description": "Looks for a BUSY Bar on your local network. Only devices on your network are contacted.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "subnet": {
+              "type": "string",
+              "title": "Network to search",
+              "description": "Optional, for example 192.168.1.0/24. Leave empty to search the network you opened FiestaBoard on."
+            },
+            "hint_host": {
+              "type": "string",
+              "title": "Address you opened FiestaBoard at",
+              "description": "Optional. The network of this address is searched first."
+            }
+          }
+        }
+      },
+      {
+        "id": "test_connection",
+        "label": "Test connection"
+      }
+    ]
+  }
+}
